@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Paneli - Otopark Otomasyon</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">P</div>
+      <div>
+        <div class="brand-title">Otopark Admin Paneli</div>
+        <div class="brand-sub">Araç Kayıtları, Ücretlendirme ve Ayarlar</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <a href="/" class="btn btn-secondary btn-sm">Giriş Ekranına Dön</a>
+      <button type="button" id="logoutBtn" class="btn btn-danger btn-sm hidden">Çıkış Yap</button>
+    </div>
+  </header>
+
+  <!-- Giriş Ekranı -->
+  <section id="loginView" class="login-wrap">
+    <div class="card">
+      <h1 class="card-title">Yönetici Girişi</h1>
+      <p class="card-desc">Devam etmek için yönetici kullanıcı adı ve şifrenizi girin.</p>
+      <div id="loginAlert" class="alert alert-error"></div>
+
+      <form id="loginForm">
+        <div class="field">
+          <label for="usernameInput">Kullanıcı Adı</label>
+          <input id="usernameInput" class="input" type="text" autocomplete="username" required autofocus />
+        </div>
+        <div class="field">
+          <label for="passwordInput">Şifre</label>
+          <input id="passwordInput" class="input" type="password" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg" id="loginBtn">Giriş Yap</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Panel İçeriği -->
+  <main id="dashboardView" class="container hidden">
+    <div id="adminAlert" class="alert"></div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">İçerideki Araç</div>
+        <div class="stat-value" id="statInside">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Bugünkü Giriş</div>
+        <div class="stat-value" id="statEntries">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Bugünkü Çıkış</div>
+        <div class="stat-value" id="statExits">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Bugünkü Gelir</div>
+        <div class="stat-value" id="statRevenue">0,00 TL</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tabRecords">Araç &amp; Fiş Kayıtları</button>
+      <button type="button" class="tab-btn" id="tabSettings">Otopark Ayarları</button>
+    </div>
+
+    <!-- Kayıtlar Sekmesi -->
+    <section id="recordsPanel" class="card">
+      <div class="toolbar">
+        <input id="searchInput" class="input" type="text" placeholder="Plaka, barkod veya fiş no ara..." />
+        <select id="statusSelect" class="input" style="max-width: 180px;">
+          <option value="ALL">Tüm Kayıtlar</option>
+          <option value="INSIDE">Sadece İçeride</option>
+          <option value="EXITED">Çıkış Yapmış</option>
+        </select>
+        <button type="button" class="btn btn-secondary" id="refreshBtn">Yenile</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Fiş No</th>
+              <th>Plaka</th>
+              <th>Barkod No</th>
+              <th>Durum</th>
+              <th>Giriş</th>
+              <th>Çıkış</th>
+              <th>Süre</th>
+              <th>Ücret</th>
+              <th>İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="ticketsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Ayarlar Sekmesi -->
+    <section id="settingsPanel" class="card hidden" style="max-width: 560px;">
+      <h2 class="card-title">Otopark &amp; Fiş Ayarları</h2>
+      <p class="card-desc">Fişlerde görünecek otopark adını ve saatlik ücret tarifesini buradan düzenleyebilirsiniz.</p>
+
+      <form id="settingsForm">
+        <div class="field">
+          <label for="parkNameInput">Otopark Adı</label>
+          <input id="parkNameInput" class="input" type="text" maxlength="60" required />
+        </div>
+        <div class="field">
+          <label for="hourlyRateInput">Saatlik Ücret (TL)</label>
+          <input id="hourlyRateInput" class="input" type="number" min="0" step="1" required />
+        </div>
+        <div class="field">
+          <label for="freeMinutesInput">Ücretsiz İlk Süre (Dakika)</label>
+          <input id="freeMinutesInput" class="input" type="number" min="0" step="1" required />
+        </div>
+        <div class="field">
+          <label for="footerInput">Fiş Alt Notu</label>
+          <input id="footerInput" class="input" type="text" maxlength="140" />
+        </div>
+        <button type="submit" class="btn btn-primary">Ayarları Kaydet</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Fiş Önizleme / Baskı Modalı -->
+  <div id="receiptModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div id="receipt-print-area"></div>
+      <div class="receipt-actions" style="margin-top: 14px;">
+        <button type="button" class="btn btn-primary" style="flex:1;" id="modalPrintBtn">Fişi Yazdır</button>
+        <button type="button" class="btn btn-secondary" id="modalCloseBtn">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/barcode.js"></script>
+  <script>
+    const loginView = document.getElementById("loginView");
+    const dashboardView = document.getElementById("dashboardView");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const loginForm = document.getElementById("loginForm");
+    const loginAlert = document.getElementById("loginAlert");
+    const adminAlert = document.getElementById("adminAlert");
+    const tabRecords = document.getElementById("tabRecords");
+    const tabSettings = document.getElementById("tabSettings");
+    const recordsPanel = document.getElementById("recordsPanel");
+    const settingsPanel = document.getElementById("settingsPanel");
+    const searchInput = document.getElementById("searchInput");
+    const statusSelect = document.getElementById("statusSelect");
+    const ticketsTableBody = document.getElementById("ticketsTableBody");
+    const settingsForm = document.getElementById("settingsForm");
+    const receiptModal = document.getElementById("receiptModal");
+    const receiptPrintArea = document.getElementById("receipt-print-area");
+
+    let currentSettings = {};
+    let currentTickets = [];
+
+    function showAdminAlert(msg, type = "info") {
+      adminAlert.textContent = msg;
+      adminAlert.className = `alert alert-${type} show`;
+    }
+
+    function clearAdminAlert() {
+      adminAlert.className = "alert";
+      adminAlert.textContent = "";
+    }
+
+    async function checkAuth() {
+      const res = await fetch("/api/admin/me");
+      const data = await res.json();
+      if (data.authenticated) {
+        loginView.classList.add("hidden");
+        dashboardView.classList.remove("hidden");
+        logoutBtn.classList.remove("hidden");
+        await loadDashboard();
+      } else {
+        loginView.classList.remove("hidden");
+        dashboardView.classList.add("hidden");
+        logoutBtn.classList.add("hidden");
+      }
+    }
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginAlert.className = "alert alert-error";
+      const username = document.getElementById("usernameInput").value.trim();
+      const password = document.getElementById("passwordInput").value;
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        loginAlert.textContent = data.error || "Giriş başarısız.";
+        loginAlert.classList.add("show");
+        return;
+      }
+      document.getElementById("passwordInput").value = "";
+      await checkAuth();
+    });
+
+    logoutBtn.addEventListener("click", async () => {
+      await fetch("/api/admin/logout", { method: "POST" });
+      await checkAuth();
+    });
+
+    tabRecords.addEventListener("click", () => {
+      tabRecords.classList.add("active");
+      tabSettings.classList.remove("active");
+      recordsPanel.classList.remove("hidden");
+      settingsPanel.classList.add("hidden");
+    });
+
+    tabSettings.addEventListener("click", () => {
+      tabSettings.classList.add("active");
+      tabRecords.classList.remove("active");
+      settingsPanel.classList.remove("hidden");
+      recordsPanel.classList.add("hidden");
+    });
+
+    async function loadDashboard() {
+      const q = searchInput.value.trim();
+      const status = statusSelect.value;
+      const res = await fetch(`/api/admin/dashboard?q=${encodeURIComponent(q)}&status=${encodeURIComponent(status)}`);
+      if (res.status === 401) {
+        await checkAuth();
+        return;
+      }
+      const data = await res.json();
+      currentSettings = data.settings || {};
+      currentTickets = data.tickets || [];
+
+      const currency = currentSettings.currency || "TL";
+      document.getElementById("statInside").textContent = data.stats.inside_count;
+      document.getElementById("statEntries").textContent = data.stats.today_entries;
+      document.getElementById("statExits").textContent = data.stats.today_exits;
+      document.getElementById("statRevenue").textContent = formatMoneyTR(data.stats.today_revenue, currency);
+
+      document.getElementById("parkNameInput").value = currentSettings.park_name || "";
+      document.getElementById("hourlyRateInput").value = currentSettings.hourly_rate || "50";
+      document.getElementById("freeMinutesInput").value = currentSettings.free_minutes ?? "0";
+      document.getElementById("footerInput").value = currentSettings.receipt_footer || "";
+
+      renderTable(currentTickets, currency);
+    }
+
+    function renderTable(tickets, currency) {
+      if (tickets.length === 0) {
+        ticketsTableBody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#6b7280; padding:24px;">Kayıt bulunamadı.</td></tr>';
+        return;
+      }
+      ticketsTableBody.innerHTML = tickets
+        .map((t) => {
+          const isInside = t.status === "INSIDE";
+          const statusLabel = isInside ? "İçeride" : "Çıkış Yaptı";
+          const dur = isInside ? t.estimated_duration_minutes : t.duration_minutes;
+          const fee = isInside ? t.estimated_fee_amount : t.fee_amount;
+          return `
+            <tr>
+              <td>${escapeHtml(t.ticket_no)}</td>
+              <td><strong>${escapeHtml(t.plate)}</strong></td>
+              <td><code>${escapeHtml(t.barcode)}</code></td>
+              <td><span class="status-badge status-${escapeHtml(t.status)}">${statusLabel}</span></td>
+              <td>${escapeHtml(formatDateTimeTR(t.entry_time))}</td>
+              <td>${escapeHtml(formatDateTimeTR(t.exit_time))}</td>
+              <td>${escapeHtml(formatDurationTR(dur))}</td>
+              <td><strong>${escapeHtml(formatMoneyTR(fee, currency))}</strong></td>
+              <td>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="openTicketReceipt(${t.id})">Fiş</button>
+                  ${
+                    isInside
+                      ? `<button type="button" class="btn btn-success btn-sm" onclick="checkoutTicket(${t.id})">Çıkış Yap</button>`
+                      : ""
+                  }
+                  <button type="button" class="btn btn-danger btn-sm" onclick="deleteTicket(${t.id})">Sil</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    window.openTicketReceipt = function (id) {
+      const ticket = currentTickets.find((t) => t.id === id);
+      if (!ticket) return;
+      receiptPrintArea.innerHTML = renderReceiptHtml(ticket, currentSettings);
+      receiptModal.classList.add("open");
+    };
+
+    window.checkoutTicket = async function (id) {
+      clearAdminAlert();
+      const res = await fetch("/api/tickets/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showAdminAlert(data.error || "Çıkış işlemi başarısız.", "error");
+        return;
+      }
+      showAdminAlert(`${data.ticket.plate} çıkışı yapıldı. Tahsilat: ${formatMoneyTR(data.ticket.fee_amount, currentSettings.currency || "TL")}`, "success");
+      await loadDashboard();
+    };
+
+    window.deleteTicket = async function (id) {
+      if (!confirm("Bu araç kaydını silmek istediğinize emin misiniz?")) return;
+      clearAdminAlert();
+      const res = await fetch("/api/admin/tickets/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id })
+      });
+      if (!res.ok) {
+        showAdminAlert("Kayıt silinemedi.", "error");
+        return;
+      }
+      showAdminAlert("Kayıt silindi.", "info");
+      await loadDashboard();
+    };
+
+    settingsForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearAdminAlert();
+      const payload = {
+        park_name: document.getElementById("parkNameInput").value.trim(),
+        hourly_rate: document.getElementById("hourlyRateInput").value,
+        free_minutes: document.getElementById("freeMinutesInput").value,
+        receipt_footer: document.getElementById("footerInput").value.trim()
+      };
+      const res = await fetch("/api/admin/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showAdminAlert(data.error || "Ayarlar kaydedilemedi.", "error");
+        return;
+      }
+      showAdminAlert("Otopark ayarları güncellendi.", "success");
+      await loadDashboard();
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", loadDashboard);
+    statusSelect.addEventListener("change", loadDashboard);
+    searchInput.addEventListener("input", () => {
+      clearTimeout(window.__searchTimer);
+      window.__searchTimer = setTimeout(loadDashboard, 200);
+    });
+
+    document.getElementById("modalPrintBtn").addEventListener("click", () => window.print());
+    document.getElementById("modalCloseBtn").addEventListener("click", () => receiptModal.classList.remove("open"));
+    receiptModal.addEventListener("click", (e) => {
+      if (e.target === receiptModal) receiptModal.classList.remove("open");
+    });
+
+    checkAuth();
+  </script>
+</body>
+</html>
