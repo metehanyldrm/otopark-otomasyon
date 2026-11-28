@@ -1,0 +1,31 @@
+# Genel Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/*.egg
+*.pth
+env/
+.venv/
+
+# Uygulama veritabanı (kullanıcıya özgü)
+otopark.db
+*.db
+
+# macOS derleme çıktıları
+.build_mac/
+dist/
+
+# macOS sistem dosyaları
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# Geliştirici editör dosyaları
+.idea/
+.vscode/
+*.swp
+*.swo
