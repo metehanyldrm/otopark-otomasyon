@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Otopark Otomasyon Sistemi</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">P</div>
+      <div>
+        <div class="brand-title" id="parkNameHeader">MERKEZ OTOPARK</div>
+        <div class="brand-sub">Plaka Barkod &amp; Fiş Otomasyonu</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <div class="pill-info" id="insideCountBadge">İçerideki Araç: 0</div>
+      <a href="/admin" class="btn btn-secondary btn-sm">Admin Paneli</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="grid-2">
+      <!-- Sol Panel: Giriş / Çıkış İşlemi -->
+      <section class="card">
+        <div class="tabs">
+          <button type="button" class="tab-btn active" id="tabEntry">Araç Girişi (Fiş Kes)</button>
+          <button type="button" class="tab-btn" id="tabExit">Araç Çıkışı (Barkod)</button>
+        </div>
+
+        <div id="alertBox" class="alert"></div>
+
+        <!-- Araç Girişi Formu -->
+        <form id="entryForm">
+          <h2 class="card-title">Plakaya Barkod Oluştur</h2>
+          <p class="card-desc">Araç plakasını yazın, sistem otomatik barkod numarası üretip yazdırılabilir fişi hazırlasın.</p>
+
+          <div class="field">
+            <label for="plateInput">Araç Plakası</label>
+            <input
+              id="plateInput"
+              class="input plate-input"
+              type="text"
+              placeholder="34 ABC 123"
+              maxlength="16"
+              autocomplete="off"
+              required
+              autofocus
+            />
+          </div>
+
+          <div class="field">
+            <label for="noteInput">Açıklama / Not (İsteğe Bağlı)</label>
+            <input
+              id="noteInput"
+              class="input"
+              type="text"
+              placeholder="Örn: A1 Blok, VIP, Kayıp eşya vb."
+              maxlength="120"
+            />
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="autoPrintCheck" />
+            <span>Barkod oluşturulunca yazdırma penceresini otomatik aç</span>
+          </label>
+
+          <button type="submit" class="btn btn-primary btn-lg" id="createTicketBtn">
+            Barkod Oluştur &amp; Fiş Hazırla
+          </button>
+        </form>
+
+        <!-- Araç Çıkışı Formu -->
+        <div id="exitSection" class="hidden">
+          <h2 class="card-title">Barkod ile Araç Çıkışı</h2>
+          <p class="card-desc">Fiş üzerindeki barkod numarasını okutun veya plakayı yazarak çıkış ücretini hesaplayın.</p>
+
+          <form id="lookupForm">
+            <div class="field">
+              <label for="exitCodeInput">Barkod Numarası veya Plaka</label>
+              <input
+                id="exitCodeInput"
+                class="input uppercase-input"
+                type="text"
+                placeholder="Barkod okutun veya plaka girin"
+                autocomplete="off"
+              />
+            </div>
+            <button type="submit" class="btn btn-secondary btn-lg">Kaydı Sorgula</button>
+          </form>
+
+          <div id="exitPreviewBox" class="hidden" style="margin-top: 16px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: #f9fafb;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <strong id="exitPlateText" style="font-size:20px;"></strong>
+              <span id="exitStatusBadge" class="status-badge"></span>
+            </div>
+            <div class="recent-sub" id="exitDetailsText" style="font-size:13px; color:#374151; line-height:1.7;"></div>
+            <button type="button" class="btn btn-success btn-lg" id="confirmExitBtn" style="margin-top:12px;">
+              Çıkışı Onayla &amp; Çıkış Fişi Hazırla
+            </button>
+          </div>
+        </div>
+
+        <!-- Son Oluşturulan Fişler -->
+        <div class="recent-list">
+          <div class="recent-title">Son İşlemler</div>
+          <div id="recentListContainer"></div>
+        </div>
+      </section>
+
+      <!-- Sağ Panel: Fiş Önizleme & Baskı -->
+      <section class="card">
+        <h2 class="card-title">Fiş Önizleme</h2>
+        <p class="card-desc">Oluşturulan barkodlu fişi yazıcıdan bastırıp sürücüye verebilirsiniz.</p>
+
+        <div id="receiptEmpty" class="receipt-empty">
+          Henüz fiş oluşturulmadı.<br />
+          Sol taraftan plaka girip <strong>Barkod Oluştur</strong> butonuna basın.
+        </div>
+
+        <div id="receiptContainer" class="hidden">
+          <div id="receipt-print-area"></div>
+          <div class="receipt-actions">
+            <button type="button" class="btn btn-primary btn-lg" id="printReceiptBtn">
+              Fişi Yazdır
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/barcode.js"></script>
+  <script>
+    const plateInput = document.getElementById("plateInput");
+    const noteInput = document.getElementById("noteInput");
+    const autoPrintCheck = document.getElementById("autoPrintCheck");
+    const entryForm = document.getElementById("entryForm");
+    const exitSection = document.getElementById("exitSection");
+    const tabEntry = document.getElementById("tabEntry");
+    const tabExit = document.getElementById("tabExit");
+    const alertBox = document.getElementById("alertBox");
+    const receiptEmpty = document.getElementById("receiptEmpty");
+    const receiptContainer = document.getElementById("receiptContainer");
+    const receiptPrintArea = document.getElementById("receipt-print-area");
+    const printReceiptBtn = document.getElementById("printReceiptBtn");
+    const recentListContainer = document.getElementById("recentListContainer");
+    const exitCodeInput = document.getElementById("exitCodeInput");
+    const lookupForm = document.getElementById("lookupForm");
+    const exitPreviewBox = document.getElementById("exitPreviewBox");
+    const exitPlateText = document.getElementById("exitPlateText");
+    const exitStatusBadge = document.getElementById("exitStatusBadge");
+    const exitDetailsText = document.getElementById("exitDetailsText");
+    const confirmExitBtn = document.getElementById("confirmExitBtn");
+
+    let currentConfig = {};
+    let lookedUpTicket = null;
+
+    function showAlert(msg, type = "info") {
+      alertBox.textContent = msg;
+      alertBox.className = `alert alert-${type} show`;
+    }
+
+    function clearAlert() {
+      alertBox.className = "alert";
+      alertBox.textContent = "";
+    }
+
+    function showReceipt(ticket, settings) {
+      receiptPrintArea.innerHTML = renderReceiptHtml(ticket, settings || currentConfig);
+      receiptEmpty.classList.add("hidden");
+      receiptContainer.classList.remove("hidden");
+    }
+
+    async function loadConfig() {
+      try {
+        const res = await fetch("/api/public-config");
+        const data = await res.json();
+        currentConfig = data;
+        document.getElementById("parkNameHeader").textContent = data.park_name || "MERKEZ OTOPARK";
+        document.getElementById("insideCountBadge").textContent = `İçerideki Araç: ${data.inside_count ?? 0}`;
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function loadRecentTickets() {
+      try {
+        const res = await fetch("/api/tickets/recent");
+        const data = await res.json();
+        const list = data.tickets || [];
+        if (list.length === 0) {
+          recentListContainer.innerHTML = '<div class="recent-sub">Henüz araç kaydı yok.</div>';
+          return;
+        }
+        recentListContainer.innerHTML = list
+          .map((t) => {
+            const badgeText = t.status === "INSIDE" ? "İçeride" : "Çıkış Yaptı";
+            return `
+              <div class="recent-item">
+                <div>
+                  <div class="recent-plate">${escapeHtml(t.plate)} <span class="status-badge status-${escapeHtml(t.status)}">${badgeText}</span></div>
+                  <div class="recent-sub">Barkod: ${escapeHtml(t.barcode)} • ${escapeHtml(formatDateTimeTR(t.entry_time))}</div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="selectRecentTicket('${escapeHtml(t.barcode)}')">Fiş Göster</button>
+              </div>
+            `;
+          })
+          .join("");
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    window.selectRecentTicket = async function (barcode) {
+      clearAlert();
+      const res = await fetch(`/api/tickets/lookup?code=${encodeURIComponent(barcode)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      showReceipt(data.ticket, data.settings);
+    };
+
+    function enforceUppercaseInput(inputEl) {
+      inputEl.addEventListener("input", () => {
+        const start = inputEl.selectionStart;
+        const end = inputEl.selectionEnd;
+        const upper = inputEl.value.toUpperCase();
+        if (inputEl.value !== upper) {
+          inputEl.value = upper;
+          if (start !== null && end !== null) {
+            inputEl.setSelectionRange(start, end);
+          }
+        }
+      });
+    }
+
+    enforceUppercaseInput(plateInput);
+    enforceUppercaseInput(exitCodeInput);
+
+    tabEntry.addEventListener("click", () => {
+      clearAlert();
+      tabEntry.classList.add("active");
+      tabExit.classList.remove("active");
+      entryForm.classList.remove("hidden");
+      exitSection.classList.add("hidden");
+      plateInput.focus();
+    });
+
+    tabExit.addEventListener("click", () => {
+      clearAlert();
+      tabExit.classList.add("active");
+      tabEntry.classList.remove("active");
+      entryForm.classList.add("hidden");
+      exitSection.classList.remove("hidden");
+      exitCodeInput.focus();
+    });
+
+    entryForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearAlert();
+      const plate = plateInput.value.trim();
+      const note = noteInput.value.trim();
+      if (!plate) return;
+
+      const btn = document.getElementById("createTicketBtn");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/tickets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ plate, note })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showAlert(data.error || "İşlem başarısız.", "error");
+          if (data.existing_ticket) {
+            showReceipt(data.existing_ticket, currentConfig);
+          }
+          return;
+        }
+
+        showReceipt(data.ticket, data.settings);
+        showAlert(`${data.ticket.plate} için barkod (${data.ticket.barcode}) oluşturuldu.`, "success");
+        plateInput.value = "";
+        noteInput.value = "";
+        plateInput.focus();
+
+        await Promise.all([loadConfig(), loadRecentTickets()]);
+
+        if (autoPrintCheck.checked) {
+          setTimeout(() => window.print(), 150);
+        }
+      } catch (err) {
+        showAlert("Sunucu ile bağlantı kurulamadı.", "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    lookupForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearAlert();
+      const code = exitCodeInput.value.trim();
+      if (!code) return;
+
+      const res = await fetch(`/api/tickets/lookup?code=${encodeURIComponent(code)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        exitPreviewBox.classList.add("hidden");
+        showAlert(data.error || "Kayıt bulunamadı.", "error");
+        return;
+      }
+
+      const t = data.ticket;
+      lookedUpTicket = t;
+      showReceipt(t, data.settings);
+
+      exitPlateText.textContent = t.plate;
+      exitStatusBadge.textContent = t.status === "INSIDE" ? "İçeride" : "Çıkış Yapılmış";
+      exitStatusBadge.className = `status-badge status-${t.status}`;
+      const currency = data.settings?.currency || "TL";
+      exitDetailsText.innerHTML = `
+        Barkod: <strong>${escapeHtml(t.barcode)}</strong><br/>
+        Giriş: <strong>${escapeHtml(formatDateTimeTR(t.entry_time))}</strong><br/>
+        Süre: <strong>${escapeHtml(formatDurationTR(t.estimated_duration_minutes))}</strong><br/>
+        Ücret: <strong>${escapeHtml(formatMoneyTR(t.estimated_fee_amount, currency))}</strong>
+      `;
+      confirmExitBtn.disabled = t.status !== "INSIDE";
+      exitPreviewBox.classList.remove("hidden");
+    });
+
+    confirmExitBtn.addEventListener("click", async () => {
+      if (!lookedUpTicket) return;
+      clearAlert();
+      confirmExitBtn.disabled = true;
+      try {
+        const res = await fetch("/api/tickets/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: lookedUpTicket.id })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showAlert(data.error || "Çıkış yapılamadı.", "error");
+          return;
+        }
+        showReceipt(data.ticket, data.settings);
+        showAlert(`${data.ticket.plate} çıkışı tamamlandı. Ücret: ${formatMoneyTR(data.ticket.fee_amount, data.settings?.currency || "TL")}`, "success");
+        exitCodeInput.value = "";
+        exitPreviewBox.classList.add("hidden");
+        lookedUpTicket = null;
+        await Promise.all([loadConfig(), loadRecentTickets()]);
+      } finally {
+        confirmExitBtn.disabled = false;
+      }
+    });
+
+    printReceiptBtn.addEventListener("click", () => {
+      window.print();
+    });
+
+    loadConfig();
+    loadRecentTickets();
+  </script>
+</body>
+</html>
